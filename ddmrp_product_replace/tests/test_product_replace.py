@@ -144,3 +144,32 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
         self.assertEqual(self.buffer.qualified_demand, 11)
         new_buffer.cron_actions()
         self.assertEqual(new_buffer.qualified_demand, 11)
+
+    def test_03_product_replace_new_buffer_multi_location(self):
+        warehouse_2 = self.env["stock.warehouse"].create(
+            {"name": "Test Replace Warehouse", "code": "TRW"}
+        )
+        buffer_2 = self.buffer.copy(
+            {
+                "warehouse_id": warehouse_2.id,
+                "location_id": warehouse_2.lot_stock_id.id,
+            }
+        )
+        old_buffers = self.buffer | buffer_2
+        wiz = self.env["ddmrp.product.replace"].create(
+            {
+                "mode": "new_buffer",
+                "old_product_ids": [(6, 0, self.old_product.ids)],
+                "use_existing": "new",
+                "new_product_name": "RM-01 Replacement 3",
+                "copy_route": True,
+            }
+        )
+        self.assertEqual(wiz.buffer_ids, old_buffers)
+        res = wiz.button_validate()
+        new_buffers = self.bufferModel.browse(res.get("domain")[0][2])
+        self.assertEqual(len(new_buffers), 2)
+        for old_buffer in old_buffers:
+            new_buffer = old_buffer.replaced_by_id
+            self.assertIn(new_buffer, new_buffers)
+            self.assertEqual(new_buffer.location_id, old_buffer.location_id)
