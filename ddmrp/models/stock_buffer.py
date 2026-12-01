@@ -2097,10 +2097,10 @@ class StockBuffer(models.Model):
             ],
         )
         self._calc_product_available_qty()
-        if not only_nfp or only_nfp == "out":
-            self._calc_qualified_demand()
-        if not only_nfp or only_nfp == "in":
-            self._calc_incoming_dlt_qty()
+        # Always refresh both sides: procuring on one fresh side and one stale
+        # side orders what the stale side would have covered.
+        self._calc_qualified_demand()
+        self._calc_incoming_dlt_qty()
         self._calc_net_flow_position()
         self._calc_distributed_source_location()
         self._calc_planning_priority()

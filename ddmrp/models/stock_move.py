@@ -118,7 +118,7 @@ class StockMove(models.Model):
         # Procuring is irreversible, so it must never weigh one fresh figure
         # against one inherited: refresh both sides before deciding.
         for buffer in (out_buffers | in_buffers).with_context(no_ddmrp_history=True):
-            buffer.cron_actions()
+            buffer.cron_actions(only_nfp=True)
 
     def _get_all_linked_moves(self):
         """Retrieve all linked moves both origin and destination recursively."""
