@@ -2,10 +2,10 @@
 # Copyright 2020-26 ForgeFlow S.L. (https://www.forgeflow.com)
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html).
 
-import datetime
 from calendar import monthrange
+from datetime import date
 
-from odoo.tools import DEFAULT_SERVER_DATE_FORMAT
+from odoo import fields
 
 from odoo.addons.ddmrp.tests.common import TestDdmrpCommon
 
@@ -17,19 +17,15 @@ class TestDDMRPAdjustmentCommon(TestDdmrpCommon):
             {
                 "name": f"{year}-{month}",
                 "type_id": date_range_type.id,
-                "date_start": datetime.datetime(year=year, month=month, day=1).strftime(
-                    DEFAULT_SERVER_DATE_FORMAT
-                ),
-                "date_end": datetime.datetime(
-                    year=year, month=month, day=monthrange(year, month)[1]
-                ).strftime(DEFAULT_SERVER_DATE_FORMAT),
+                "date_start": date(year, month, 1),
+                "date_end": date(year, month, monthrange(year, month)[1]),
             }
         )
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.now = datetime.datetime.now()
+        cls.now = fields.Datetime.now()
         cls.month_date_range_type = cls.env["date.range.type"].create(
             {"name": "Month", "allow_overlap": False}
         )

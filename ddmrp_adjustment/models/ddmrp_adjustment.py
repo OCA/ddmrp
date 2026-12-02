@@ -17,7 +17,6 @@ class DdmrpAdjustment(models.Model):
 
     buffer_id = fields.Many2one(
         comodel_name="stock.buffer",
-        string="Buffer",
         required=True,
     )
     product_id = fields.Many2one(
@@ -32,7 +31,6 @@ class DdmrpAdjustment(models.Model):
     )
     date_range_id = fields.Many2one(
         comodel_name="date.range",
-        string="Date Range",
     )
     manual_date_start = fields.Date(string="Start Date (Manual)")
     manual_date_end = fields.Date(string="End Date (Manual)")
