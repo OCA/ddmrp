@@ -133,6 +133,7 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
         # Check replacing fields in buffers:
         self.assertEqual(self.buffer.replaced_by_id, new_buffer)
         self.assertTrue(new_buffer.is_replacement_product)
+        self.assertEqual(new_buffer.adu, 60 / 120)
         self.assertTrue(new_buffer.use_replacement_for_buffer_status)
         # Check buffer values:
         self.buffer.cron_actions()
