@@ -14,8 +14,11 @@
                 >
                     <p>
                         <span
-                            class="fa fa-info-circle"
-                            title="fa fa-info-circle"
+                            class="oi oi-filled"
+                            data-icon="info"
+                            role="img"
+                            aria-label="Information"
+                            title="Information"
                             style="margin-right:5px"
                         />
                         <field name="replaced_by_alert_text" style="display:inline;" />

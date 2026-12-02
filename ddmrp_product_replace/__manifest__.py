@@ -4,7 +4,7 @@
 {
     "name": "DDMRP Product Replace",
     "summary": "Provides a assisting tool for product replacement.",
-    "version": "19.0.1.0.0",
+    "version": "20.0.1.0.0",
     "development_status": "Beta",
     "author": "ForgeFlow, Odoo Community Association (OCA)",
     "maintainers": ["JordiBForgeFlow", "LoisRForgeFlow"],
@@ -12,7 +12,7 @@
     "category": "Warehouse Management",
     "depends": ["ddmrp_chatter"],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "wizards/ddmrp_product_replace_view.xml",
         "wizards/make_procurement_buffer_view.xml",
         "views/stock_buffer_view.xml",

@@ -117,11 +117,11 @@ class DdmrpProductReplace(models.TransientModel):
         }
 
     def _get_new_buffer_default_value(self):
-        return dict(
-            product_id=self.new_product_id.id,
-            auto_procure=False,
-            demand_product_ids=False,
-        )
+        return {
+            "product_id": self.new_product_id.id,
+            "auto_procure": False,
+            "demand_product_ids": False,
+        }
 
     def _do_replacement_new_buffer(self):
         primary_old = self.primary_old_product_id
@@ -178,10 +178,10 @@ class DdmrpProductReplace(models.TransientModel):
         # Only the first product is used as a template to create new products/buffers.
         primary_old = self.primary_old_product_id
         if self.use_existing == "new":
-            default = dict(
-                name=self.new_product_name,
-                default_code=self.new_product_default_code,
-            )
+            default = {
+                "name": self.new_product_name,
+                "default_code": self.new_product_default_code,
+            }
             if not self.copy_route:
                 default["route_ids"] = None
             if not self.copy_packaging:
@@ -200,9 +200,7 @@ class DdmrpProductReplace(models.TransientModel):
             )
             if putaway_ids:
                 # Copy putaway strategies
-                default_putaway = dict(
-                    product_id=self.new_product_id.id,
-                )
+                default_putaway = {"product_id": self.new_product_id.id}
                 for pa in putaway_ids:
                     pa.copy(default=default_putaway)
         if self.copy_packaging:

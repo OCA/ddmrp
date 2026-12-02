@@ -17,7 +17,13 @@
                         options="{'no_create': True}"
                     />
                     <div invisible="not multi_product" colspan="2">
-                        <p> <i class="fa fa-info-circle" style="margin-right:5px" />
+                        <p> <i
+                            class="oi oi-filled"
+                            data-icon="info"
+                            role="img"
+                            aria-hidden="true"
+                            style="margin-right:5px"
+                        />
                             When there are more than one product replaced, only the buffer(s) of the primary product in
                             this list will be used to create the buffer(s) and/or product(s) for replacement.
                         </p>

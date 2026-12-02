@@ -2,9 +2,9 @@
 # Copyright 2018-21 ForgeFlow S.L. (https://www.forgeflow.com)
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html).
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from odoo import Command
+from odoo import Command, fields
 
 from odoo.addons.ddmrp.tests.common import TestDdmrpCommon
 
@@ -23,11 +23,11 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
                 "relative_uom_id": cls.uom_unit.id,
             }
         )
+        manufacture_route = cls.env.ref("mrp.route_warehouse0_manufacture")
+        manufacture_route.product_selectable = True
         cls.old_product.write(
             {
-                "route_ids": [
-                    Command.set([cls.env.ref("mrp.route_warehouse0_manufacture").id])
-                ],
+                "route_ids": [Command.set(manufacture_route.ids)],
                 "uom_ids": [Command.set(cls.uom_pack_6.ids)],
             }
         )
@@ -43,7 +43,7 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
         cls.buffer.adu_calculation_method = method
 
     def test_01_product_replace_use_existing(self):
-        date_move = datetime.today() - timedelta(days=30)
+        date_move = fields.Datetime.now() - timedelta(days=30)
         picking = self.create_picking_out(self.old_product, date_move, 60)
         self._do_picking(picking, date_move)
         self.buffer._calc_adu()
@@ -90,11 +90,11 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
 
     def test_02_product_replace_new_buffer(self):
         # Complete one delivery
-        date_move = datetime.today() - timedelta(days=30)
+        date_move = fields.Datetime.now() - timedelta(days=30)
         picking = self.create_picking_out(self.old_product, date_move, 60)
         self._do_picking(picking, date_move)
         # and confirm an incoming
-        self.create_picking_in(self.old_product, datetime.today(), 30)
+        self.create_picking_in(self.old_product, fields.Datetime.now(), 30)
         self.buffer.cron_actions()
         self.assertEqual(self.buffer.product_id, self.old_product)
         self.assertEqual(len(self.buffer.demand_product_ids), 0)
@@ -150,7 +150,7 @@ class TestDDMRPProductReplace(TestDdmrpCommon):
         # Demand:
         self.assertIn(self.old_product, new_buffer.demand_product_ids)
         self.assertEqual(new_buffer.qualified_demand, 0)
-        self.create_picking_out(self.old_product, datetime.today(), 11)
+        self.create_picking_out(self.old_product, fields.Datetime.now(), 11)
         self.buffer.cron_actions()
         self.assertEqual(self.buffer.qualified_demand, 11)
         new_buffer.cron_actions()

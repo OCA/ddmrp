@@ -16,8 +16,11 @@
                 >
                     <p>
                         <i
-                            class="fa fa-info-circle"
-                            title="fa fa-info-circle"
+                            class="oi oi-filled"
+                            data-icon="info"
+                            role="img"
+                            aria-label="Information"
+                            title="Information"
                             style="margin-right:5px"
                         />
                         <field name="replaced_by_alert_text" />
@@ -29,7 +32,7 @@
                     type="object"
                     name="action_view_buffers_replaced"
                     class="oe_stat_button"
-                    icon="fa-signal"
+                    icon="signal_cellular_4_bar"
                     invisible="replacement_for_count == 0"
                 >
                     <field
@@ -46,7 +49,8 @@
                     <button
                         title="Replace Buffer"
                         name="%(action_ddmrp_product_replace_wizard)d"
-                        icon="fa-edit"
+                        icon="edit"
+                        icon_class="oi-filled"
                         type="action"
                         context="{'default_old_product_ids': [product_id]}"
                         invisible="replaced_by_id"
