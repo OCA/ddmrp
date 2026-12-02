@@ -157,6 +157,7 @@ class DdmrpProductReplace(models.TransientModel):
                         ],
                     }
                 )
+        new_buffers._calc_adu()
         for buffer in new_buffers:
             buffer.cron_actions()
         return {
