@@ -37,6 +37,27 @@ class TestAduAdjustment(TestDDMRPAdjustmentCommon):
 
         self.assertEqual(self.buffer.adu, self.adu_before * 1.5)
 
+    def test_adu_adjustment_explosion(self):
+        self.env["ddmrp.adjustment"].create(
+            {
+                "buffer_id": self.buffer.id,
+                "date_range_id": getattr(
+                    self, "month_%i_%i" % (self.now.year, self.now.month)
+                ).id,
+                "adjustment_type": "DAF",
+                "value": 1.5,
+            }
+        )
+        self.env["stock.buffer"].cron_ddmrp_adu()
+        demand = self.env["ddmrp.adjustment.demand"].search(
+            [
+                ("buffer_origin_id", "=", self.buffer.id),
+                ("buffer_id", "=", self.env.ref("ddmrp.stock_buffer_rm01").id),
+            ]
+        )
+        self.assertTrue(demand)
+        self.assertAlmostEqual(demand.extra_demand, self.adu_before * 0.5)
+
     def test_dlt_adjustment(self):
         wiz = self._create_adjustment_wizard(1)
         wiz.apply_ltaf = True
