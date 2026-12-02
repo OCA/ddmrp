@@ -45,7 +45,7 @@ class StockBuffer(models.Model):
         for rec in self:
             rec.count_ddmrp_adjustment_demand = len(
                 self.env["ddmrp.adjustment.demand"].search(
-                    [("buffer_origin_id", "=", rec.id)]
+                    [("buffer_origin_id", "=", rec._origin.id)]
                 )
             )
 
@@ -66,7 +66,7 @@ class StockBuffer(models.Model):
         self.ensure_one()
         today = fields.Date.today()
         domain = [
-            ("buffer_id", "=", self.id),
+            ("buffer_id", "=", self._origin.id),
             ("adjustment_type", "=", adjustment_type),
             ("date_end", ">=", today),
         ]
