@@ -166,7 +166,8 @@ class DdmrpProductReplace(models.TransientModel):
                         ],
                     }
                 )
-        new_buffers.cron_actions()
+        for buffer in new_buffers:
+            buffer.cron_actions()
         return {
             "name": _("New Stock Buffers"),
             "domain": [("id", "in", new_buffers.ids)],
