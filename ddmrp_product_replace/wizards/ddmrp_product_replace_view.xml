@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <!-- Copyright 2017-21 ForgeFlow S.L. (https://www.forgeflow.com)
      License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl.html). -->
 <odoo>
@@ -68,7 +68,7 @@
             </form>
         </field>
     </record>
-    <record model="ir.actions.act_window" id="action_ddmrp_product_replace_wizard">
+    <record id="action_ddmrp_product_replace_wizard" model="ir.actions.act_window">
         <field name="name">Product Replacement Tool</field>
         <field name="res_model">ddmrp.product.replace</field>
         <field name="binding_model_id" ref="model_ddmrp_product_replace" />
