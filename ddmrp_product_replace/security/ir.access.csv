@@ -1,0 +1,2 @@
+id,name,model_id,group_id/id,operation,domain
+access_ddmrp_product_replace,access_ddmrp_product_replace,ddmrp.product.replace,ddmrp.group_stock_buffer_maintainer,cru,
