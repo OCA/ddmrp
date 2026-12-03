@@ -86,6 +86,7 @@ class StockBuffer(models.Model):
                 rec._adjustment_to_apply_domain(DAF_string)
             )
             rec.daf_applied = -1
+            base_adu = rec.adu
             if dafs_to_apply:
                 rec.daf_applied = 1
                 values = dafs_to_apply.mapped("value")
@@ -102,8 +103,7 @@ class StockBuffer(models.Model):
                 rec._adjustment_to_apply_domain(DAF_string, current=False)
             )
             for daf in dafs_to_explode:
-                prev = rec.adu
-                increased_demand = prev * daf.value - prev
+                increased_demand = base_adu * daf.value - base_adu
                 rec.explode_demand_to_components(daf, increased_demand, rec.product_uom)
         return res
 
