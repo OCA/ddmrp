@@ -36,7 +36,7 @@
                     <button
                         name="action_refresh"
                         type="object"
-                        icon="fa-refresh"
+                        icon="refresh"
                         string="Refresh Grid"
                         colspan="2"
                     />

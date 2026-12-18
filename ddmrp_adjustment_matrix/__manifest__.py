@@ -4,7 +4,7 @@
 {
     "name": "DDMRP Adjustment Matrix",
     "summary": "Wizard to manage DDMRP Adjustments with a 2D matrix.",
-    "version": "19.0.1.0.0",
+    "version": "20.0.1.0.0",
     "development_status": "Beta",
     "author": "ForgeFlow, Odoo Community Association (OCA)",
     "maintainers": ["JordiBForgeFlow", "LoisRForgeFlow"],
@@ -12,7 +12,7 @@
     "category": "Warehouse",
     "depends": ["ddmrp_adjustment", "web_widget_x2many_2d_matrix"],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "wizards/ddmrp_adjustment_wizard_view.xml",
     ],
     "license": "AGPL-3",

@@ -79,9 +79,7 @@ class DdmrpAdjustmentSheet(models.TransientModel):
 
     date_start = fields.Date(string="Date From", required=True)
     date_end = fields.Date(string="Date To", required=True)
-    date_range_type_id = fields.Many2one(
-        string="Date Range Type", comodel_name="date.range.type", required=True
-    )
+    date_range_type_id = fields.Many2one(comodel_name="date.range.type", required=True)
     buffer_ids = fields.Many2many(comodel_name="stock.buffer", string="DDMRP Buffers")
     line_ids = fields.Many2many(
         string="Adjustments", comodel_name="ddmrp.adjustment.sheet.line"

@@ -1,26 +1,25 @@
 # Copyright 2026 ForgeFlow S.L. (https://www.forgeflow.com)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
-import datetime
+from datetime import date
 
 from dateutil.relativedelta import relativedelta
 
 from odoo import Command
-from odoo.tools import DEFAULT_SERVER_DATE_FORMAT
 
 from odoo.addons.ddmrp_adjustment.tests.test_common import TestDDMRPAdjustmentCommon
 
 
 class TestAdjustmentWizard(TestDDMRPAdjustmentCommon):
     def _create_adjustment_wizard(self, number_of_periods):
-        date_start = datetime.datetime(year=self.now.year, month=self.now.month, day=1)
+        date_start = date(self.now.year, self.now.month, 1)
         date_end = (
             date_start + relativedelta(months=number_of_periods) - relativedelta(days=1)
         )
         wiz = self.env["ddmrp.adjustment.sheet"].create(
             {
-                "date_start": date_start.strftime(DEFAULT_SERVER_DATE_FORMAT),
-                "date_end": date_end.strftime(DEFAULT_SERVER_DATE_FORMAT),
+                "date_start": date_start,
+                "date_end": date_end,
                 "date_range_type_id": self.month_date_range_type.id,
             }
         )
