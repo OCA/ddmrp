@@ -6,13 +6,22 @@ from datetime import date
 from dateutil.relativedelta import relativedelta
 
 from odoo import Command
+from odoo.exceptions import ValidationError
 
 from odoo.addons.ddmrp_adjustment.tests.test_common import TestDDMRPAdjustmentCommon
 
 
 class TestAdjustmentWizard(TestDDMRPAdjustmentCommon):
-    def _create_adjustment_wizard(self, number_of_periods):
-        date_start = date(self.now.year, self.now.month, 1)
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.buffer_maintainer = cls._create_user(
+            "buffer_maintainer",
+            [cls.env.ref("stock.group_stock_user"), cls.group_buffer_manager],
+        )
+
+    def _create_adjustment_wizard(self, number_of_periods, day=1):
+        date_start = date(self.now.year, self.now.month, day)
         date_end = (
             date_start + relativedelta(months=number_of_periods) - relativedelta(days=1)
         )
@@ -65,3 +74,90 @@ class TestAdjustmentWizard(TestDDMRPAdjustmentCommon):
                 self.assertEqual(adj.value, values.get("DAF").get(adj.date_range_id))
             if adj.adjustment_type == "LTAF":
                 self.assertEqual(adj.value, values.get("LTAF").get(adj.date_range_id))
+
+    def test_all_factors(self):
+        wiz = self._create_adjustment_wizard(1)
+        wiz.write(
+            {
+                "apply_daf": True,
+                "apply_ltaf": True,
+                "apply_rzaf": True,
+                "apply_yzaf": True,
+                "apply_gzaf": True,
+            }
+        )
+        action = wiz.action_refresh()
+        self.assertEqual(action["res_id"], wiz.id)
+        self.assertEqual(
+            set(wiz.line_ids.mapped("factor")), {"DAF", "LTAF", "RZAF", "YZAF", "GZAF"}
+        )
+        self.assertEqual(
+            wiz.line_ids.date_range_id,
+            getattr(self, f"month_{self.now.year}_{self.now.month}"),
+        )
+
+    def test_period_containing_start_date(self):
+        wiz = self._create_adjustment_wizard(2, day=15)
+        wiz.apply_daf = True
+        wiz.action_refresh()
+        next_month = self.now + relativedelta(months=1)
+        following_month = self.now + relativedelta(months=2)
+        self.assertEqual(
+            wiz.line_ids.date_range_id,
+            getattr(self, f"month_{self.now.year}_{self.now.month}")
+            | getattr(self, f"month_{next_month.year}_{next_month.month}")
+            | getattr(self, f"month_{following_month.year}_{following_month.month}"),
+        )
+
+    def test_refresh_without_buffers(self):
+        wiz = self._create_adjustment_wizard(1)
+        wiz.apply_daf = True
+        wiz.action_refresh()
+        self.assertTrue(wiz.line_ids)
+        wiz.buffer_ids = [Command.clear()]
+        self.assertFalse(wiz.action_refresh())
+        self.assertFalse(wiz.line_ids)
+
+    def test_start_date_after_end_date(self):
+        with self.assertRaisesRegex(ValidationError, "start date cannot be later"):
+            self.env["ddmrp.adjustment.sheet"].create(
+                {
+                    "date_start": date(self.now.year + 1, 2, 1),
+                    "date_end": date(self.now.year + 1, 1, 1),
+                    "date_range_type_id": self.month_date_range_type.id,
+                }
+            )
+
+    def test_validate_without_buffers(self):
+        wiz = self._create_adjustment_wizard(1)
+        wiz.apply_daf = True
+        wiz.action_refresh()
+        wiz.buffer_ids = [Command.clear()]
+        with self.assertRaisesRegex(ValidationError, "at least one buffer"):
+            wiz.button_validate()
+
+    def test_validate_without_factors(self):
+        wiz = self._create_adjustment_wizard(1)
+        with self.assertRaisesRegex(ValidationError, "at least one factor"):
+            wiz.button_validate()
+
+    def test_buffer_maintainer_creates_adjustments(self):
+        self.env.invalidate_all()
+        Sheet = self.env["ddmrp.adjustment.sheet"].with_user(self.buffer_maintainer)
+        wiz = Sheet.create(
+            {
+                "date_start": date(self.now.year, self.now.month, 1),
+                "date_end": date(self.now.year, self.now.month, 1)
+                + relativedelta(months=1, days=-1),
+                "date_range_type_id": self.month_date_range_type.id,
+                "buffer_ids": [Command.link(self.buffer.id)],
+                "apply_daf": True,
+            }
+        )
+        wiz.action_refresh()
+        wiz.line_ids.value = 1.5
+        adjustment_ids = wiz.button_validate()["domain"][0][2]
+        adjustments = self.env["ddmrp.adjustment"].browse(adjustment_ids)
+        self.assertEqual(len(adjustments), 1)
+        self.assertEqual(adjustments.create_uid, self.buffer_maintainer)
+        self.assertEqual(adjustments.value, 1.5)
