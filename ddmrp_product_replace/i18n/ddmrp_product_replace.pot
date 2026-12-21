@@ -508,9 +508,3 @@ msgstr ""
 #: code:addons/ddmrp_product_replace/models/stock_buffer.py:0
 msgid "You cannot create recursive \"Replaced by\" chains."
 msgstr ""
-
-#. module: ddmrp_product_replace
-#. odoo-python
-#: code:addons/ddmrp_product_replace/wizards/ddmrp_product_replace.py:0
-msgid "id"
-msgstr ""
