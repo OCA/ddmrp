@@ -2326,36 +2326,12 @@ msgid "apply adjustments to dynamically alter buffers"
 msgstr ""
 
 #. module: ddmrp
-#. odoo-python
-#: code:addons/ddmrp/models/product_adu_calculation_method.py:0
-msgid "blended"
-msgstr ""
-
-#. module: ddmrp
 #: model_terms:ir.ui.view,arch_db:ddmrp.stock_buffer_view_form
 #: model_terms:ir.ui.view,arch_db:ddmrp.view_product_adu_calculation_method_form
 msgid "days"
 msgstr ""
 
 #. module: ddmrp
-#. odoo-python
-#: code:addons/ddmrp/models/product_adu_calculation_method.py:0
-msgid "future"
-msgstr ""
-
-#. module: ddmrp
-#. odoo-python
-#: code:addons/ddmrp/wizards/ddmrp_duplicate_buffer.py:0
-msgid "id"
-msgstr ""
-
-#. module: ddmrp
 #: model_terms:ir.ui.view,arch_db:ddmrp.view_run_ddmrp_wizard
 msgid "or"
-msgstr ""
-
-#. module: ddmrp
-#. odoo-python
-#: code:addons/ddmrp/models/product_adu_calculation_method.py:0
-msgid "past"
 msgstr ""
