@@ -11,6 +11,7 @@ from math import pi
 
 from odoo import api, exceptions, fields, models, modules
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 from odoo.models import Constraint
 from odoo.tools import float_compare, float_round
 from odoo.tools.misc import split_every
@@ -50,6 +51,28 @@ DDMRP_COLOR = {
     "2_yellow": "#ffff00",
     "3_green": "#33cc33",
 }
+
+# Context keys that make the quantity on hand depend on more than the location
+QUANTITY_CONTEXT_KEYS = ("lot_id", "owner_id", "package_id", "owners")
+
+
+class DdmrpRunCache:
+    """What one run of ``cron_ddmrp`` computes once.
+
+    The buffers are refreshed one by one and the procurements of one change what
+    the next ones see, so nothing that depends on moves or quants is kept for the
+    run: only the configuration (kits, BOMs, decoupled lead times, BOM paths). The
+    date limit of the incoming supply depends on the time and is kept for the
+    refresh of one buffer, the incoming moves for one computation of the incoming
+    quantities. Hashable by identity, so it can travel in the context."""
+
+    def __init__(self):
+        self.kits = None
+        self.bom = {}
+        self.bom_dlt = {}
+        self.bom_path = {}
+        self.date_limit = {}
+        self.incoming = None
 
 
 class StockBuffer(models.Model):
@@ -370,20 +393,78 @@ class StockBuffer(models.Model):
             }
         )
 
+    def _get_kit_buffers(self, cache):
+        if cache.kits is None:
+            boms = self.env["mrp.bom"].sudo().search([("type", "=", "phantom")])
+            cache.kits = (
+                set(boms.product_id.ids),
+                set(boms.filtered(lambda bom: not bom.product_id).product_tmpl_id.ids),
+            )
+        products, templates = cache.kits
+        return self.filtered(
+            lambda rec: (
+                rec.product_id.id in products
+                or rec.product_id.product_tmpl_id.id in templates
+            )
+        )
+
+    def _get_buffers_qty_from_quants(self):
+        """The buffers whose quantity on hand can be read from the quants alone:
+        in a run of cron_ddmrp, unless they are kits or the context asks for a
+        lot, an owner or a package. This skips ``_compute_quantities_dict``: a
+        module that changes the quantity on hand there returns no buffers here."""
+        cache = self._get_ddmrp_run_cache()
+        context = self.env.context
+        if not cache or any(
+            context.get(key) is not None for key in QUANTITY_CONTEXT_KEYS
+        ):
+            return self.browse()
+        return self - self._get_kit_buffers(cache)
+
+    def _get_qty_available_from_quants(self, products):
+        """The qty_available of ``_compute_quantities_dict`` for the location of
+        the context, from the quants (it also reads the moves, for the incoming
+        and outgoing quantities)."""
+        domain = Domain("product_id", "in", products.ids) & Domain(
+            products._get_domain_locations()[0]
+        )
+        quantities = dict(
+            self.env["stock.quant"]
+            .with_context(active_test=False)
+            ._read_group(domain, ["product_id"], ["quantity:sum"])
+        )
+        return {
+            product.id: {
+                "qty_available": product.uom_id.round(quantities.get(product, 0.0))
+            }
+            for product in products
+        }
+
     def _calc_product_available_qty(self):
+        from_quants = self._get_buffers_qty_from_quants()
         operation_by_location = defaultdict(lambda: self.browse())
         for rec in self:
             operation_by_location[rec.location_id] |= rec
         for location_id, buffer_in_location in operation_by_location.items():
-            products = (
-                buffer_in_location.mapped("product_id")
-                .with_context(location=location_id.id)
-                ._compute_quantities_dict(
-                    lot_id=self.env.context.get("lot_id"),
-                    owner_id=self.env.context.get("owner_id"),
-                    package_id=self.env.context.get("package_id"),
+            products = {}
+            quant_buffers = buffer_in_location & from_quants
+            if quant_buffers:
+                products.update(
+                    self._get_qty_available_from_quants(
+                        quant_buffers.product_id.with_context(location=location_id.id)
+                    )
                 )
-            )
+            other_buffers = buffer_in_location - from_quants
+            if other_buffers:
+                products.update(
+                    other_buffers.product_id.with_context(
+                        location=location_id.id
+                    )._compute_quantities_dict(
+                        lot_id=self.env.context.get("lot_id"),
+                        owner_id=self.env.context.get("owner_id"),
+                        package_id=self.env.context.get("package_id"),
+                    )
+                )
             for buffer in buffer_in_location:
                 product = products[buffer.product_id.id]
                 buffer._update_quantities_dict(product)
@@ -957,7 +1038,11 @@ class StockBuffer(models.Model):
             rec.order_spike_threshold = 0.5 * rec.red_zone_qty
 
     def _get_manufactured_bom(self, limit=1):
-        return self.env["mrp.bom"].search(
+        cache = self._get_ddmrp_run_cache() if limit == 1 else None
+        key = (self.product_id.id, self.company_id.id)
+        if cache and key in cache.bom:
+            return self.env["mrp.bom"].browse(cache.bom[key])
+        boms = self.env["mrp.bom"].search(
             [
                 ("type", "=", "normal"),
                 "|",
@@ -969,19 +1054,32 @@ class StockBuffer(models.Model):
             ],
             limit=limit,
         )
+        if cache:
+            cache.bom[key] = boms.id
+        return boms
 
     @api.depends("lead_days", "product_id.seller_ids.delay")
     def _compute_dlt(self):
         for rec in self:
             if rec.buffer_profile_id.item_type == "manufactured":
-                bom = rec._get_manufactured_bom()
-                dlt = bom.with_context(location_id=rec.location_id.id).dlt
+                dlt = rec._get_manufactured_dlt()
             elif rec.buffer_profile_id.item_type == "distributed":
                 dlt = rec.lead_days
             else:
                 sellers = rec._get_product_sellers()
                 dlt = sellers[0].delay if sellers else rec.lead_days
             rec.dlt = dlt
+
+    def _get_manufactured_dlt(self):
+        bom = self._get_manufactured_bom()
+        cache = self._get_ddmrp_run_cache()
+        key = (bom.id, self.location_id.id)
+        if cache and key in cache.bom_dlt:
+            return cache.bom_dlt[key]
+        dlt = bom.with_context(location_id=self.location_id.id).dlt
+        if cache:
+            cache.bom_dlt[key] = dlt
+        return dlt
 
     def _get_product_sellers(self):
         """:returns the default sellers for a single buffer."""
@@ -1603,10 +1701,17 @@ class StockBuffer(models.Model):
         return moves
 
     def _get_incoming_supply_date_limit(self):
+        cache = self._get_ddmrp_run_cache()
+        key = (self.id, self.dlt)
+        if cache and key in cache.date_limit:
+            return cache.date_limit[key]
         # The safety factor allows to control the date limit
         factor = self.warehouse_id.nfp_incoming_safety_factor or 1
         horizon = int(self.dlt) * factor
-        return self._get_date_planned(force_lt=horizon)
+        date_limit = self._get_date_planned(force_lt=horizon)
+        if cache:
+            cache.date_limit[key] = date_limit
+        return date_limit
 
     def _search_stock_moves_incoming_domain(self, outside_dlt=False):
         date_to = self._get_incoming_supply_date_limit()
@@ -1622,9 +1727,29 @@ class StockBuffer(models.Model):
         ]
 
     def _search_stock_moves_incoming(self, outside_dlt=False):
+        cache = self._get_ddmrp_run_cache()
+        if cache and cache.incoming is not None:
+            return self._search_stock_moves_incoming_cached(cache, outside_dlt)
         domain = self._search_stock_moves_incoming_domain(outside_dlt=outside_dlt)
-        moves = self.env["stock.move"].search(domain)
-        moves = moves.filtered(
+        return self._filter_stock_moves_incoming(self.env["stock.move"].search(domain))
+
+    def _search_stock_moves_incoming_cached(self, cache, outside_dlt):
+        """Inside and outside the DLT from one search."""
+        key = (self.id, self.dlt)
+        if key not in cache.incoming:
+            inside = self._search_stock_moves_incoming_domain(outside_dlt=False)
+            outside = self._search_stock_moves_incoming_domain(outside_dlt=True)
+            moves = self._filter_stock_moves_incoming(
+                self.env["stock.move"].search(Domain.OR([inside, outside]))
+            )
+            cache.incoming[key] = (
+                moves.filtered_domain(inside).ids,
+                moves.filtered_domain(outside).ids,
+            )
+        return self.env["stock.move"].browse(cache.incoming[key][int(outside_dlt)])
+
+    def _filter_stock_moves_incoming(self, moves):
+        return moves.filtered(
             lambda move: (
                 not move.location_id._child_of(self.location_id)
                 and (
@@ -1636,7 +1761,6 @@ class StockBuffer(models.Model):
                 )
             )
         )
-        return moves
 
     def _get_incoming_by_days(self):
         self.ensure_one()
@@ -1727,10 +1851,17 @@ class StockBuffer(models.Model):
         return True
 
     def _calc_incoming_dlt_qty(self):
+        cache = self._get_ddmrp_run_cache()
         for rec in self:
+            if cache:
+                # The searches inside and outside the DLT share one query, only
+                # here: the procurements later in the refresh add incoming moves
+                cache.incoming = {}
             moves = self._search_stock_moves_incoming()
             rec.incoming_dlt_qty = sum(moves.mapped("product_qty"))
             outside_dlt_moves = self._search_stock_moves_incoming(outside_dlt=True)
+            if cache:
+                cache.incoming = None
             rec.incoming_outside_dlt_qty = sum(outside_dlt_moves.mapped("product_qty"))
             if rec.item_type == "purchased":
                 pols_outside_dlt = rec._get_rfq_dlt(dlt_interval="outside")
@@ -2090,6 +2221,11 @@ class StockBuffer(models.Model):
         """This method is meant to be inherited by other modules in order to
         enhance extensibility."""
         self.ensure_one()
+        cache = self._get_ddmrp_run_cache()
+        if cache:
+            # It depends on the time: valid for the refresh of one buffer
+            cache.date_limit.clear()
+            cache.incoming = None
         self.invalidate_recordset(
             fnames=[
                 "product_location_qty_available_not_res",
@@ -2112,7 +2248,8 @@ class StockBuffer(models.Model):
         if not only_nfp:
             # re-compoute red to force in cascade the recalculation of zones.
             self._compute_red_zone()
-        self.do_auto_procure()
+        # The run cache stays out of the procurements and what they trigger
+        self.with_context(ddmrp_run_cache=None).do_auto_procure()
         return True
 
     @api.model
@@ -2120,14 +2257,18 @@ class StockBuffer(models.Model):
         """Calculate key DDMRP parameters for each buffer.
         Called by cronjob."""
         auto_commit = not modules.module.current_test
+        own_cache = not self._get_ddmrp_run_cache()
+        buffers = self
+        if own_cache:
+            buffers = self.with_context(ddmrp_run_cache=DdmrpRunCache())
         _logger.info("Start cron_ddmrp.")
         if not domain:
             domain = []
-        buffer_ids = self.search(domain).ids
+        buffer_ids = buffers.search(domain).ids
         i = 0
         j = len(buffer_ids)
         for buffer_chunk_ids in split_every(self.CRON_DDMRP_CHUNKS, buffer_ids):
-            for b in self.browse(buffer_chunk_ids).exists():
+            for b in buffers.browse(buffer_chunk_ids).exists():
                 i += 1
                 _logger.debug(f"ddmrp cron: {b.name}. ({i}/{j})")
                 try:
@@ -2142,8 +2283,14 @@ class StockBuffer(models.Model):
                         raise
             if auto_commit:
                 self.env.cr.commit()  # pylint: disable=E8102
+                if own_cache:
+                    # Changes to the configuration committed meanwhile count from here
+                    buffers = self.with_context(ddmrp_run_cache=DdmrpRunCache())
         _logger.info("End cron_ddmrp.")
         return True
+
+    def _get_ddmrp_run_cache(self):
+        return self.env.context.get("ddmrp_run_cache")
 
     def _values_source_location_from_route(self):
         return {"warehouse_id": self.warehouse_id}
