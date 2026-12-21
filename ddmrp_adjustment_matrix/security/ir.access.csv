@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+ddmrp_adjustment_access_sheet_manager,ddmrp.adjustment.sheet.manager,ddmrp.adjustment.sheet,ddmrp.group_ddmrp_manager,crud,
+ddmrp_adjustment_access_sheet_buffer_maintainer,ddmrp.adjustment.sheet.buffer.maintainer,ddmrp.adjustment.sheet,ddmrp.group_stock_buffer_maintainer,crud,
+ddmrp_adjustment_access_sheet_line_manager,ddmrp.adjustment.sheet.line.manager,ddmrp.adjustment.sheet.line,ddmrp.group_ddmrp_manager,crud,
+ddmrp_adjustment_access_sheet_line_buffer_maintainer,ddmrp.adjustment.sheet.line.buffer.maintainer,ddmrp.adjustment.sheet.line,ddmrp.group_stock_buffer_maintainer,crud,
