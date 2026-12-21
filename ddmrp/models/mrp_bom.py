@@ -82,6 +82,11 @@ class MrpBom(models.Model):
         return self.produce_delay
 
     def _get_longest_path(self):
+        # In a run of cron_ddmrp, the sub-BOMs shared by many BOMs are exploded once
+        cache = self.env.context.get("ddmrp_run_cache")
+        key = cache and (self.id, self.context_location_id.id)
+        if cache and key in cache.bom_path:
+            return cache.bom_path[key]
         if not self.bom_line_ids:
             return 0.0
         paths = [0] * len(self.bom_line_ids)
@@ -116,7 +121,10 @@ class MrpBom(models.Model):
                         f"has no seller set."
                     )
                 i += 1
-        return max(paths)
+        longest = max(paths)
+        if cache:
+            cache.bom_path[key] = longest
+        return longest
 
     def _get_manufactured_dlt(self):
         """Computes the Decoupled Lead Time exploding all the branches of the
