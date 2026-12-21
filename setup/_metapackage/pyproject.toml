@@ -1,9 +1,10 @@
 [project]
 name = "odoo-addons-oca-ddmrp"
-version = "20.0.20261203.1"
+version = "20.0.20261221.0"
 dependencies = [
     "odoo-addon-ddmrp==20.0.*",
     "odoo-addon-ddmrp_adjustment==20.0.*",
+    "odoo-addon-ddmrp_adjustment_matrix==20.0.*",
     "odoo-addon-ddmrp_chatter==20.0.*",
     "odoo-addon-ddmrp_coverage_days==20.0.*",
     "odoo-addon-ddmrp_cron_actions_as_job==20.0.*",
